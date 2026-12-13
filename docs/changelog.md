@@ -1,0 +1,31 @@
+# Changelog
+
+All notable changes to this project. Format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows
+semantic versioning, with a pre-release suffix while the project is in alpha.
+
+## [Unreleased]
+
+### Added
+
+- **Repository scaffold.** `README.md` (what this is, the three-part shape,
+  what it is not), `LICENSE` (MIT), `docs/design.md` (mechanism, network and
+  return path, access, installation, distribution, and the rules that shape the
+  code), `docs/roadmap.md` (six phases plus the two blocking gates), and this
+  changelog.
+
+  Written in English from the start: the target audience is public, and a
+  translation layer between design and code only produces two truths.
+
+  Deliberately **no code** in this commit. The first code commit is gated by
+  the scan checklist in the roadmap — a commit never leaves the history again,
+  so the order is: clean the tree, then write.
+
+  Two design decisions worth naming, because they were previously implicit:
+
+  - **Delivery is the acknowledgement, not the response code.** The gateway
+    deletes a message only when the doorbell confirms a turn exists. Everything
+    in the store's lifecycle follows from that one sentence.
+  - **Nothing names a host, an address or a device.** The design has to survive
+    a different installation; a document that names one invites code that
+    assumes one.
