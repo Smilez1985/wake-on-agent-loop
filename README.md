@@ -6,7 +6,8 @@ usable: a stimulus arrives, an agent acts, the result is itself a stimulus for
 somebody else.
 
 **Status: scaffold.** The repository currently holds the design, the roadmap and
-this README. Code follows the roadmap; nothing here runs yet.
+this README. The roadmap is empty and states only what belongs in it; code is
+written when the design says what it should do, and nothing here runs yet.
 
 ## The problem
 
