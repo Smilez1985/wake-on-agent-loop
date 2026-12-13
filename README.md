@@ -1,110 +1,86 @@
 # wake on agent loop
 
-**An LLM agent can be woken.** If an external stimulus appends a prompt to a
-running session, that creates a turn. This repository is about making that loop
-usable: a stimulus arrives, an agent acts, the result is itself a stimulus for
-somebody else.
+Agents only run when somebody speaks to them. This repository turns the speaker
+into a program: a message from anywhere becomes a turn in a running session, and
+the sender is told whether that turn happened or not.
 
-**Status: scaffold.** The repository currently holds the design, the roadmap and
-this README. The roadmap is empty and states only what belongs in it; code is
-written when the design says what it should do, and nothing here runs yet.
+**Status: scaffold.** Design and this README exist; there is no code yet. Nothing
+here runs, and nothing here is claimed to work.
 
-## The problem
+## The gap this fills
 
-An LLM agent does not exist between two messages. It is not a process that can
-wait, subscribe to a topic, or react to anything on its own. Ask it to watch
-something and it will politely forget you asked.
+An agent session is a conversation, not a service. It has no timer, no
+subscription, no callback. Anything event-shaped — a build finished, a sensor
+tripped, another agent answered, a deploy failed at 03:00 — has no way in except
+a person typing.
 
-But an agent *can* be woken. Give it a new turn — a prompt appended to a live
-session — and it acts. The whole idea rests on that one sentence.
+The way in is a prompt. That turns the design question from "how do agents
+exchange messages" into a much smaller one:
 
-That changes the question. Not "how do agents talk to each other", but:
+> Who is allowed to cause a turn, in which session, and how do they find out it
+> happened?
 
-> Who is allowed to create a turn, when, and how does the sender know it
-> actually happened?
+## Three parts, one promise
 
-## The shape
-
-Three parts, deliberately separable:
-
-| Part | Responsibility | Cares about |
+| Part | Its job | Does not know |
 |---|---|---|
-| **Gateway** | Holds a message until the recipient confirms a turn was created. Knows one route per participant. | Durability, routing, acknowledgement |
-| **Doorbell** | A tiny listener inside the agent's own environment. Turns an incoming message into a prompt for a session. | Session selection, local plumbing |
-| **Skills** | Agent-side behaviour written in the `SKILL.md` format: what to do with a delivered message, how to hand work over, how to start a session. | Convention, not transport |
-
-The gateway does not know what an agent is. The doorbell does not know where
-the message came from. Only the skill knows what the message *means* — and a
-skill is just text the agent reads.
-
-## Delivery, not notification
-
-A notification says "something happened". This says: **a turn happened, or it
-did not, and the sender will know which.**
-
-- The gateway keeps the message until the doorbell acknowledges that a prompt
-  exists. Delivery is not the HTTP 200; it is the acknowledgement.
-- If the recipient is unreachable, the gateway knocks again — and delivers the
-  moment the recipient reports it is awake.
-- Exactly one route per participant, taken from the last sign-in. A wake-up call
-  to a doorbell that no longer owns that route is refused, and the route is
-  dropped rather than guessed at.
-
-Knocking is not an afterthought of delivery. **Knocking is the delivery.**
-
-## What the repository will contain
+| **Gateway** | Holds a message and a route. Keeps the message until the recipient confirms a turn exists. | What the message means |
+| **Doorbell** | Sits inside the agent's environment. Picks the session, creates the prompt, then confirms. | Where the message came from |
+| **Skills** | Text the agent reads: what to do with a delivered message. | Anything about transport |
 
 ```
-gateway/       the always-on server: store, routes, acknowledgement
-doorbell/      the listener inside the agent environment
-skills/        agent skills in SKILL.md format
-installer/     device-side install, every step with its counterpart
-tools/         checks that prove something (see "Rules")
-docs/          design, roadmap, changelog, research notes
-tests/         unit tests plus counter-tests that mutate and expect red
+something happens ──▶ gateway ──▶ doorbell ──▶ turn
+                          ▲          │
+                          └─── ack ──┘
 ```
 
-Every directory carries its own README once it has content. The design is in
-[docs/design.md](docs/design.md), what is missing and in which order in
-[docs/roadmap.md](docs/roadmap.md), what changed in
-[docs/changelog.md](docs/changelog.md).
+The promise the three make together: **a message is delivered when a turn
+exists.** Not when the request returned 200, not when the listener picked it up.
+If the recipient is asleep, the message waits; when it wakes, the message is
+delivered. If it refuses, the message stays and the sender finds out why.
 
-## Rules that shape the code
+## What this will contain
 
-Not a style guide — the handful of rules that have cost real failures and are
-therefore not negotiable. They are written out in
-[docs/design.md](docs/design.md#rules); the short version:
+```
+gateway/      the always-on side: storage, routes, confirmation
+doorbell/     the listener inside the agent environment
+skills/       what an agent does with what arrives
+installer/    install, with a working way back
+tools/        checks that can be shown to fail
+docs/         design, roadmap, changelog
+tests/        tests, plus counter-tests that break the code on purpose
+```
 
-- **Never guess.** Look it up, measure it, or say that you did not.
-- **Silent success is the most dangerous failure.** A step that reports "ok"
-  without having done anything is worse than one that fails loudly.
-- **Built is only when wired.** A component that exists but is not connected is
-  not built.
-- **A check must be able to see.** Every checker is itself checked by mutation:
-  break the thing on purpose, the check must go red. A check that is always
-  green proves nothing.
-- **Every install step has its counterpart.** No installation without an
-  uninstall, no self-update without a way back.
-- **What a process creates, it removes.**
+Directories arrive with content, not before it. Each one will carry a short
+README saying what it does and what it refuses to do.
+
+## Documents
+
+- [docs/design.md](docs/design.md) — the contract between the parts, the message
+  states, the failure model, and what the code must never do.
+- [docs/roadmap.md](docs/roadmap.md) — what belongs in a roadmap and in what
+  form. Currently empty: no plan without something to plan.
+- [docs/changelog.md](docs/changelog.md) — what changed, per release.
 
 ## What this is not
 
-- **Not a message bus.** There is no topic tree, no fan-out, no broadcast
-  semantics. One message, one recipient, one turn.
-- **Not a framework.** No plugin API, no SDK to learn first. If you can serve
-  HTTP and read a file, you can implement either end.
-- **Not a replacement for human contact.** It moves work, not conversations.
+- **Not a message bus.** No topics, no fan-out; one message reaches one recipient
+  and causes at most one turn.
+- **Not a framework.** Two HTTP endpoints and a file: if you can serve HTTP and
+  schedule a prompt, you can write either end in an afternoon.
+- **Not a chat product.** It moves work between agents, not conversations between
+  people.
 
 ## Requirements
 
-- An agent environment that can (a) receive an HTTP request from inside its own
-  sandbox and (b) schedule a prompt for a session. The reference implementation
-  targets [OpenMinis](https://github.com/OpenMinis/OpenMinis); other environments
-  follow once the reference works end to end.
-- One small always-on host for the gateway — the cheapest computer you own with a
-  network connection is enough. It does not need to be reachable from the
-  internet: participants dial out.
+- An agent environment that can accept an HTTP request from inside its own
+  sandbox and schedule a prompt for one of its sessions. The first target is
+  [OpenMinis](https://github.com/OpenMinis/OpenMinis); the doorbell's contract is
+  written so that a second environment can be added without rewriting the
+  gateway.
+- One small always-on host for the gateway. It needs no inbound port from the
+  internet — participants call out, the gateway answers on the path they used.
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE).

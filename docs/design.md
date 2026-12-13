@@ -1,284 +1,134 @@
 # Design
 
-What this is, why it is built this way, and which rules the code has to obey.
-Written to be read before changing anything, and to be argued with.
+This is the contract, not a manual. Three parts will be written separately — a
+gateway, a doorbell inside an agent environment, and text an agent reads — and
+they only fit together if they agree on the things written here.
 
-*Status: scaffold. Nothing here runs yet; this is the target, not a report.*
-
----
-
-## 0. What is not in here
-
-- **No infrastructure story.** Which host, which network, which certificates —
-  deliberately absent. The design must survive a different host, and a document
-  that names one invites code that assumes one.
-- **No credentials, addresses, host names or device names.** Not in code, not in
-  examples, not in tests. Everything of that kind is configuration, and the
-  configuration that ships is a placeholder file.
-- **No history of a private prototype.** The rules below have private origins.
-  What ships is the rule and its reason, not the incident.
+Anything not decided is listed at the end. A design document that silently
+decides by omitting is worse than one that admits the hole.
 
 ---
 
-## 1. What this is
-
-An agent that can be woken.
-
-An LLM agent has no continuity between two messages. It cannot wait, poll for
-hours, or subscribe to an event. It can only answer. So the unit of work is not
-a process and not a queue consumer — it is **a turn**. Everything in this
-repository exists to produce turns at the right moment, in the right session,
-with the right text, and to make that fact observable to whoever caused it.
-
-Three components, three responsibilities, no overlap:
-
-```
-stimulus ──▶ gateway ──▶ doorbell ──▶ turn in the agent
-                ▲            │
-                └── ack ─────┘
-```
-
-**Gateway.** Always on. Owns the message store and the route table. Accepts a
-message for exactly one recipient, keeps it, tries to deliver it, and only
-deletes it when the recipient confirms that a turn exists. Knows nothing about
-the content.
-
-**Doorbell.** Runs inside the agent's own environment, on a port the environment
-can reach. Accepts one message, decides which session gets the prompt, creates
-the prompt, and answers "acknowledged" — not before.
-
-**Skills.** Text the agent reads: what to do when a message arrives, how to start
-a session, how to hand work over. A skill is where meaning lives. The transport
-does not interpret.
-
----
-
-## 2. Why the loop, not the storage
-
-A message queue would be easier. Store, deliver, forget. But then the sender
-never learns whether anything happened, and the recipient never learns whether
-it should have.
-
-So the invariants are about the *turn*, not the bytes:
-
-1. **A message leaves the gateway only when a turn exists.** Not when the HTTP
-   request was accepted, not when the doorbell answered 2xx — when the prompt
-   was created.
-2. **A message never disappears because a delivery failed.** Failure means "try
-   again later", and later begins when the recipient reports awake.
-3. **The recipient may refuse.** An unknown recipient, a stale route, a
-   full session — all of these are refusals, and a refusal keeps the message.
-4. **Exactly one wake-up per message.** Two turns from one message is a bug of
-   the same severity as none.
-
-The loop closes when the acting agent sends its result back as a new stimulus.
-That is not a special feature; it is the same operation as any other send.
-
----
-
-## 3. The wake mechanism
-
-### 3.1 Stimulus in
-
-A message is `{recipient, sender, text, created, attempt}`. Optional and
-uninterpreted: an id for correlation, a content type. Hard limit on text size —
-a wake-up call is a knock, not a courier. Anything large travels by reference:
-the sender puts the payload somewhere fetchable and sends a location plus a
-checksum.
-
-### 3.2 Route
-
-One route per participant: the address the last sign-in came from, plus the
-reported port. Sign-in overwrites it. Sign-in is how a doorbell announces that
-it exists — a "pull" model with a short "push" attempt.
-
-- The route is taken from the request, never from a configuration entry. A
-  configured address is a guess about the network; the sign-in is a measurement
-  of it.
-- A doorbell that receives a call for a participant it no longer is answers
-  **refused, wrong recipient**. The gateway drops that route and keeps the
-  message. It does not retry the same wrong door.
-
-### 3.3 Knocking
-
-The gateway tries the route. On failure: back off, retry. While the recipient is
-asleep, nothing is lost. When the recipient signs in again, pending messages are
-delivered immediately — the sign-in is itself a wake-up event for the queue.
-
-### 3.4 Session selection
-
-A doorbell may have several sessions. The rule is deterministic and stated:
-
-1. The **registered work session**, if the session that signed in registered one.
-2. Otherwise the **newest session not created by a scheduled task**.
-3. Otherwise refusal, and the message stays.
-
-Never "the most recently touched file" or "whatever is on top". A wrong session
-turns a message into noise in a conversation nobody was having.
-
-### 3.5 Turn
-
-The doorbell appends the prompt through the environment's own scheduling
-mechanism. The acknowledgement is written **after** the turn exists. If the
-scheduling call succeeds but the doorbell dies before answering, the gateway
-retries later and the recipient may receive the message twice — the lesser evil,
-and the reason every message carries a correlation id the skill can deduplicate
-on.
-
----
-
-## 4. Network and return path
-
-**Participants dial out; nothing dials in.**
-
-The doorbell lives inside a sandbox behind a NAT, without a stable address and
-without inbound ports. Therefore the gateway cannot be reached *by* the doorbell
-either — the doorbell cannot accept a connection it never gets. The sign-in
-described above is the answer: the doorbell speaks first, frequently enough that
-its address is current, and the gateway uses that address for the next knock.
-
-Consequences, all intended:
-
-- The gateway must be reachable **from** each participant. That is a routing
-  problem, not a trust problem: an overlay network, a tunnel, or a plain LAN
-  address all qualify.
-- Nothing inside the agent environment listens on a public interface. The
-  doorbell listens on the environment's internal port only.
-- A participant that is switched off is not a failure. Sign-in on start-up is a
-  regular step of the session start, like reading your mail.
-
----
-
-## 5. Access
-
-- **A participant is a name plus a secret.** The secret is a bearer token with a
-  high-entropy value. No usernames to enumerate, no roles inside the token.
-- **The name comes from the token, never from the payload.** A sender cannot
-  claim to be somebody else by writing a name into the message.
-- **A door from outside without a positive list does not start.** An endpoint
-  that takes work from the network refuses to start if its list of allowed
-  participants is empty. Empty means "misconfigured", never "allow all".
-- **Read access is a role, not a promise.** Whoever may read a conversation is
-  decided by the server that holds it, not by the client that displays it.
-- **Secrets live outside the repository.** Encrypted at rest where the tooling
-  allows it, in an environment variable where it does not, never in a commit —
-  and the check for that runs before each push, not before each release.
-
----
-
-## 6. Installation and operation
-
-- **Every step has its counterpart.** Install ⇔ uninstall, migrate ⇔ roll back,
-  enable ⇔ disable. A written step that cannot be undone is not shipped.
-- **Self-update only with a way back.** The previous version stays on disk until
-  the new one has answered a health check.
-- **Everything reading and writing goes through one root directory.** No absolute
-  paths scattered through the code; then a single variable relocates an
-  installation.
-- **Logs live outside the environment that produces them** and record failures
-  and warnings, not every green run. A log that logs everything is unreadable
-  at the moment you need it.
-- **What a process creates, it removes** — files *and* processes. Whoever cannot
-  clean up on exit cleans up at the start of the next run, before creating
-  anything.
-
----
-
-## 7. Distribution
-
-- Version in a file, changelog in the repository, tags that match.
-- Skills are distributed as files, versioned, and checkable: a consumer can
-  verify that what it installed is what was published, and that no path inside
-  a skill points at something that no longer exists.
-- Checks that ship with the repository are the ones that run before a push:
-  path check, annotation check, leak check, and the counter-tests that prove
-  they can go red.
-
----
-
-## Rules
-
-Each rule states the failure it prevents. None of them is stylistic; if one of
-them is in the way, argue with the reason, not with the wording.
-
-### Never guess
-
-Look it up, measure it, or say plainly that you did not. A guess that happens to
-be right teaches nothing and is indistinguishable from one that is wrong.
-
-### Silent success is the most dangerous failure
-
-A step that reports "done" without doing anything survives every review, every
-green test and every release. Failures that announce themselves are cheap.
-
-### Built is only when wired
-
-A component that exists but is not connected is not built. The install script
-mentions it, the code path never reaches it — that is the default state of any
-feature, not the exception. Check the wiring, not the file.
-
-### Every run leaves a log
-
-Whoever has to explain a night of failures later needs a record. Log the
-failure, the warning and the decision — not the success.
-
-### No test that recomputes the implementation
-
-A test that repeats the formula of the code proves only that two copies of the
-same mistake agree. Test the property, the boundary, or the observable effect.
-
-### Whoever checks must be able to see
-
-Every checker is itself checked: mutate the thing it watches, the checker must
-go red. A checker that has never been seen failing is a checker nobody can
-believe. This applies to the secret scan, the path check and the leak check.
-
-### Before each push, check — and the check proves it can see
-
-The scan runs on a fresh clone (half a scan is a scan that never saw the
-ignored, the untracked or the generated file). Findings are fixed, not
-explained. And the same check must demonstrably fail on a planted case.
-
-### Nothing outside the manifest is ours
-
-What the project did not install, it does not change, patch or delete. If it
-must change it, that goes into the manifest and the uninstall list.
-
-### Every install step has its counterpart
-
-See §6. A one-way step is a support case waiting to be written.
-
-### Self-update only with a way back
-
-New version answers a health check, or the old one keeps running. "It should
-work" is not a way back.
-
-### A door from outside without a positive list does not start
-
-An empty allow list is a misconfiguration. It must stop the service, not open
-it.
-
-### Foreign tools are not trustworthy
-
-Anything fetched from outside is verified before it is executed: checksum, or a
-signature, or at least a version pinned in the manifest. Convenience downloads
-are code execution with a friendlier name.
-
-### Every message is a turn, not a notification
-
-If the recipient cannot be shown to have created a turn, the message was not
-delivered. Delivery is the acknowledgement.
-
-### One route per participant
-
-The route comes from the last sign-in. Two routes is two truths; a configured
-route is a guess about the network.
-
-### What a process creates, it removes
-
-Files and processes. A service with no owner is a leak that looks like a feature.
-
-### A log stays outside and records what someone wants to know
-
-See §6. Logs inside the environment die with the environment — exactly when the
-log is what you need.
+## 1. A message has four states
+
+| State | Means | Leaves the state when |
+|---|---|---|
+| **held** | The gateway has it, nobody has been asked yet | a delivery attempt starts |
+| **offered** | A knock is out; an answer is owed | the recipient acknowledges, refuses, or is unreachable |
+| **acknowledged** | The recipient says a turn exists | the gateway deletes it — this is terminal |
+| **refused** | The recipient says it will not take it, and why | a new attempt, or an operator decides |
+
+Only one transition deletes anything: **acknowledged**. Everything else loops
+back to `held` and waits. A gateway that deletes on a failed attempt has turned a
+transport problem into lost work, and lost work is invisible to everyone.
+
+Nothing else in this repository is allowed to delete a message either — not a
+cleanup job, not an expiry timer, not a session start. If a message can go away
+without a turn, the whole idea was pointless.
+
+## 2. The invariant, and what it costs
+
+> A message is delivered when a turn exists.
+
+The cost is duplicates. The doorbell creates the prompt and *then* acknowledges;
+if it dies in between, the gateway knocks again and the recipient may see the
+message twice. We accept that, because the alternative — acknowledging first —
+loses messages, and a lost message is silent while a duplicate is visible.
+
+The instrument for duplicates is a correlation id: the sender generates it, the
+gateway keeps it, the doorbell passes it into the prompt. What an agent does with
+a message it has already seen is the skill's business, not the transport's.
+
+## 3. An address is what was measured, never what was configured
+
+A participant signs in: it calls the gateway and names itself and its port. The
+address of that call becomes the participant's only route. One route per name;
+each sign-in replaces the previous one.
+
+A configured address is a belief about a network that changes. A sign-in is a
+measurement of it. Belief, here, fails exactly when it matters: after a reboot, a
+DHCP lease change, or a move to another network.
+
+Consequence for the doorbell: it must answer a knock for a name it no longer is
+with a refusal, so the gateway learns its route is stale. Refusing is the repair
+mechanism.
+
+## 4. Which session gets the prompt
+
+In this order, no improvisation:
+
+1. The work session the signing-in instance registered.
+2. Otherwise the newest session that was not created by a scheduled task.
+3. Otherwise refusal, with the reason — the message stays.
+
+"Newest file", "most recently touched", "the one that looks busy" are not
+candidates. A prompt in the wrong session is noise in a conversation nobody was
+having, and it costs a turn to discover.
+
+## 5. Failure model
+
+Written down because each of these will happen, and each has exactly one
+acceptable answer.
+
+| What fails | What the system does |
+|---|---|
+| Gateway restarts | Messages in `held`/`offered` survive; routes are rebuilt on the next sign-in |
+| Recipient unreachable | Back off, retry, keep the message; deliver on the next sign-in |
+| Doorbell dies after creating the turn, before acknowledging | Gateway retries later; duplicate possible, correlation id makes it recognisable |
+| Doorbell dies before creating the turn | Nothing was delivered; retry is correct |
+| Wrong doorbell answers (stale route) | Refusal, route dropped, message kept; next knock uses the refreshed route |
+| Session full, agent cannot act | Refusal with reason; message stays until the session changes |
+| Message too large | Refused at the door, never stored — a knock is not a courier |
+
+## 6. Trust
+
+- **A participant is a name plus a secret.** The name is derived from the
+  presented secret, never read from the payload — otherwise a sender can claim to
+  be someone else by typing their name.
+- **An open door needs a positive list.** A service that accepts work from the
+  network refuses to start when the list of participants is empty. Empty is a
+  misconfiguration, not a policy.
+- **Secrets are not in the repository, and that is checked, not intended.**
+  Before every push: the scan runs over the working tree and the commit messages,
+  and over the full history whenever a new branch or tag appears. A missing
+  scanning tool stops the push. An exception is typed out loud by a human who
+  knows why.
+
+## 7. What the code must never do
+
+Each line stands for a failure that has already cost something somewhere.
+
+1. Guess — measure it, look it up, or say that it is unknown.
+2. Report success it did not verify. Silent success outlives every review.
+3. Ship a component that is not wired. Existing and reachable are different.
+4. Delete a message on a failed delivery.
+5. Acknowledge before the turn exists.
+6. Take a participant's name from the payload.
+7. Start with an empty allow list.
+8. Log everything. Log failures and decisions; the rest is noise at the moment
+   you need signal.
+9. Test by recomputing what the code computes.
+10. Believe a checker that has never been seen failing.
+11. Install without uninstall, or update without a way back.
+12. Leave a file or a process behind that it created.
+13. Write into a tree it does not own.
+
+## 8. Deliberately undecided
+
+Named here so that no reader mistakes silence for a decision:
+
+- **Storage layout of the gateway** — one file per message, one journal, a small
+  database. Open until there is a measurement; all three are cheap at this size.
+- **Large payloads** — reference plus checksum, or an upload endpoint. The
+  reference form is simpler and keeps the message small; it needs a place to put
+  the bytes, and that place is not decided.
+- **TLS and certificates** — whether the gateway terminates TLS itself or sits
+  behind something that does.
+- **Token storage on the gateway** — hashed, encrypted, or in a file mode 600
+  owned by the service. Decided when the installer exists, because the choice
+  belongs to the installation.
+- **More than one recipient per message** — deliberately not a feature yet. A
+  broadcast is N messages; pretending otherwise is how fan-out semantics leak in.
+- **Portability beyond the first environment** — the contract is written, the
+  second implementation is not. The doorbell's requirements are the interesting
+  part of that work, not the adapter.
