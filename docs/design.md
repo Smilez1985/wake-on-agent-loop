@@ -9,6 +9,36 @@ decides by omitting is worse than one that admits the hole.
 
 ---
 
+## 0. The platform this plugs into
+
+This is an extension, not a standalone service: it runs inside OpenMinis and
+relies on what that app already guarantees. Those guarantees are **fixed values,
+not configuration**, and they are the same for every installation — the same
+directory holds the same kind of thing on any device.
+
+| Fixed | What it is |
+|---|---|
+| `/var/minis/skills/` | where a skill lives; the folder name is the skill name |
+| `/var/minis/shared/` | state that must outlive a session — locks, handovers, chain markers |
+| `/var/minis/workspace/` | files belonging to the running session |
+| `/var/minis/memory/`, `/attachments/`, `/offloads/`, `/mounts/` | the app's own stores |
+| `minis://` links | how the app addresses its resources and its settings |
+
+Two consequences follow, and both are the opposite of "make it configurable":
+
+1. **These paths are never variabilized.** A skill that looks for its data
+   anywhere else does not work, and a copy that renames them breaks every
+   installation it touches.
+2. **This is where secrets belong** — keys, tokens, configuration as files in
+   those directories, outside any conversation. A design that varies these paths
+   takes away the one safe place its users have.
+
+What is genuinely installation-specific — host names, addresses, ports, names of
+participants — never appears as a value in code or documentation. It comes from
+configuration, and the shipped example carries placeholders only.
+
+---
+
 ## 1. A message has four states
 
 | State | Means | Leaves the state when |

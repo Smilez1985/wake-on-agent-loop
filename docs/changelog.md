@@ -12,6 +12,9 @@ know what is different — not for whoever wants to know how hard it was.
   message is delivered when a turn exists (and the duplicates that buys), routes
   from sign-in, session selection, a failure table, trust boundaries, thirteen
   prohibitions, and six things deliberately left open.
+- `docs/design.md` opens with the platform contract: the fixed data directories
+  of the host app are contract, not configuration — they are where secrets are
+  stored so that they never travel through a conversation.
 - `docs/roadmap.md` is empty on purpose and holds only the rules for what belongs
   in it: intentions with a goal, blockers named as blockers, nothing done, no
   dates as promises, standing duties not as checkboxes.
