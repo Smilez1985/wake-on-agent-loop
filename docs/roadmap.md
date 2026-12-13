@@ -78,13 +78,20 @@ here only when it is genuinely blocking.
       Goal: no document grows past what its reader can use, and the limit differs
       per type because the cost differs.
 
-      | Type | Limit | Why this number |
+      | Type | Limit | Source and reason |
       |---|---|---|
-      | `SKILL.md` body | ≤ 500 lines | The skill authoring guidance of the vendor whose format this is asks for a body under 500 lines for reliable use; detail beyond that belongs in `references/` files that the skill links. |
-      | `SKILL.md` frontmatter | name ≤ 64 characters, description ≤ 1024 characters | The pair is all an agent sees before it loads anything — roughly 100 tokens per skill. |
-      | `GLOBAL.md` | ≤ 120 lines | It is part of every prompt, in every turn, forever. A line there is paid for by every conversation. |
-      | daily memory file | append-only | It is a log, not a document. Length is the point; rewriting is the defect. |
-      | directory `README.md` | ≤ 80 lines | Orientation, not a manual. Whoever needs more reads the code. |
+      | `SKILL.md` body | **≤ 500 lines** | The host app's own contribution checklist says "body under 500 lines (more in `references/`)"; the format's authoring guidance says the same. Everything longer goes into `references/` files the skill links. |
+      | `SKILL.md` frontmatter | name ≤ 64 characters, description ≤ 1024; aim for ~100 words together | The pair is in context permanently and decides whether the skill triggers at all. |
+      | `SKILL.md` bundled files | no limit | They are read only when needed — the reason a long skill is split rather than shortened. |
+      | `SOUL.md` body | **≤ 3000 units**, counted by the app (CJK character = 1, each space-separated word = 1) | This is the app's enforced cap. Over it, the personality body is not truncated — it is **left out of the prompt entirely** until the file is shortened, so an over-long soul silently becomes no soul. |
+      | `GLOBAL.md` | **no cap in the app.** Our own rule: ≤ 120 lines | Nothing stops it; the cost is that it is part of every prompt in every turn. The limit is ours, not the platform's — say so when someone asks. |
+      | daily memory file | no cap; append-only | It is a log, not a document. Length is the point; rewriting is the defect. |
+      | directory `README.md` | ≤ 80 lines | Our rule. Orientation, not a manual. |
+
+      Measured against reality (2026-12-13): the `GLOBAL.md` in use is 40 lines /
+      1.9 KB, about 460 tokens — a third of the line budget, so the rule is a guard
+      and not a constraint. A `SOUL.md` that grows is the more dangerous of the two,
+      because its failure is silent.
 
       Blocker: none for the limit; the check needs the first test to exist.
 

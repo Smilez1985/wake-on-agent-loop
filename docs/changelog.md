@@ -22,8 +22,11 @@ know what is different — not for whoever wants to know how hard it was.
   code: one long-lived watchdog process per host instead of several movers of
   which one is regularly forgotten; no helpers that repair a defect at runtime,
   with a criterion for the helpers that may stay; and a size limit per document
-  type (`SKILL.md` ≤ 500 lines per the format's own authoring guidance, `GLOBAL.md`
-  ≤ 120 lines because it sits in every prompt, memory logs append-only). Phase 1
+  type, each with its source: `SKILL.md` body under 500 lines (the host app's own
+  contribution checklist and the format's authoring guidance agree), `SOUL.md`
+  under 3000 app-counted units because an over-long soul is dropped from the
+  prompt *entirely* instead of truncated, `GLOBAL.md` under 120 lines as our own
+  rule — the app imposes no cap there, and the table says so. Phase 1
   and 2 name the gateway, the installer and the lifecycle skills in the order a
   new user meets them.
 - `docs/roadmap.md` states the rules for what belongs in it: intentions with a goal, blockers named as blockers, nothing done, no
