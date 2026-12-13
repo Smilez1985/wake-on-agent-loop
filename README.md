@@ -64,8 +64,8 @@ README saying what it does and what it refuses to do.
 
 - [docs/design.md](docs/design.md) — the contract between the parts, the message
   states, the failure model, and what the code must never do.
-- [docs/roadmap.md](docs/roadmap.md) — what belongs in a roadmap and in what
-  form. Currently empty: no plan without something to plan.
+- [docs/roadmap.md](docs/roadmap.md) — what belongs in a roadmap, in what form,
+  and the decisions that have to hold before the first line of code.
 - [docs/changelog.md](docs/changelog.md) — what changed, per release.
 
 ## What this is not

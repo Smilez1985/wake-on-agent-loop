@@ -18,8 +18,15 @@ know what is different — not for whoever wants to know how hard it was.
 - `docs/design.md` opens with the platform contract: the fixed data directories
   of the host app are contract, not configuration — they are where secrets are
   stored so that they never travel through a conversation.
-- `docs/roadmap.md` is empty on purpose and holds only the rules for what belongs
-  in it: intentions with a goal, blockers named as blockers, nothing done, no
+- `docs/roadmap.md` gains its first entries — the decisions that shape the first
+  code: one long-lived watchdog process per host instead of several movers of
+  which one is regularly forgotten; no helpers that repair a defect at runtime,
+  with a criterion for the helpers that may stay; and a size limit per document
+  type (`SKILL.md` ≤ 500 lines per the format's own authoring guidance, `GLOBAL.md`
+  ≤ 120 lines because it sits in every prompt, memory logs append-only). Phase 1
+  and 2 name the gateway, the installer and the lifecycle skills in the order a
+  new user meets them.
+- `docs/roadmap.md` states the rules for what belongs in it: intentions with a goal, blockers named as blockers, nothing done, no
   dates as promises, standing duties not as checkboxes.
 - Written in English from the first line: the audience is public, and a document
   that exists twice — once as design, once as translation — drifts apart.

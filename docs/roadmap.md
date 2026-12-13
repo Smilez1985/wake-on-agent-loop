@@ -1,12 +1,7 @@
 # Roadmap
 
-**This file is empty on purpose.** It holds the rules for what belongs in it and
-the form an entry takes — no plan. The plan is written when there is something to
-plan: the first entry will be the first component that exists as a design and not
-yet as code.
-
-Nothing from any other tree is copied in here. What is finished elsewhere is not
-a task; a task is something still missing **here**.
+Status: 2026-12-13 — scaffold, no code. What follows are the decisions that shape
+the first code and everything after it. The rest is still empty.
 
 ---
 
@@ -43,32 +38,80 @@ a task; a task is something still missing **here**.
 - **Priority from top to bottom.** No numbering scheme to maintain, no labels.
 - **A status line at the top**, stating what is true today, dated. If it is
   wrong, it is deleted — not annotated.
-- **Measured, not assumed.** A number in here carries the date it was measured,
-  and the measurement is not the conclusion: state both.
+- **Measured, not assumed.** A number in here carries its source; the number is
+  not the conclusion, so state both if a decision rests on it.
+
+---
 
 ## Gates
 
-Two lists that are not phases, because they apply to every phase. An item moves
-here only when it is genuinely blocking — a gate that is always half-open is not
-a gate.
+Two lists that are not phases, because they apply to everything. An item belongs
+here only when it is genuinely blocking.
 
 ### Before the first commit of code
 
-```
+- [ ] **One long-lived process per agent host, and it is called the watchdog.**
+      Goal: a single process owns the liveness of an agent host — it keeps the
+      doorbell listening, supervises the session (including deciding when a
+      session is spent), and watches memory pressure. Started once; one status,
+      one stop, one log.
+      Why it is a gate: with separate movers, one of them is regularly forgotten
+      at start-up, and a forgotten keeper looks exactly like a dead agent. Also
+      two processes cannot both decide to hand a session over.
+      Blocker: the doorbell contract must say what the watchdog does when a
+      second instance starts — refuse, never deliver twice.
 
+- [ ] **No runtime repair helpers.**
+      Goal: a defect is fixed where it originates, and the repair tool is deleted
+      in the same change.
+      A helper may stay only if what it does cannot live inside the component it
+      serves: it must run from outside (a check that has to see the tree from
+      outside it), it is shared by two components, or it is a transport.
+      Everything else — the wrapper that resets a state the code should not have
+      set, the reconciler that fixes what a bad write left behind, the second
+      script that starts the first one properly — is removed together with the
+      defect it papers over.
+      How to tell: delete the repair, run the tests. Green means it was already
+      unnecessary. Red means the defect is now visible, which is where it belongs.
 
-```
+- [ ] **A size limit per document type, enforced by a check.**
+      Goal: no document grows past what its reader can use, and the limit differs
+      per type because the cost differs.
+
+      | Type | Limit | Why this number |
+      |---|---|---|
+      | `SKILL.md` body | ≤ 500 lines | The skill authoring guidance of the vendor whose format this is asks for a body under 500 lines for reliable use; detail beyond that belongs in `references/` files that the skill links. |
+      | `SKILL.md` frontmatter | name ≤ 64 characters, description ≤ 1024 characters | The pair is all an agent sees before it loads anything — roughly 100 tokens per skill. |
+      | `GLOBAL.md` | ≤ 120 lines | It is part of every prompt, in every turn, forever. A line there is paid for by every conversation. |
+      | daily memory file | append-only | It is a log, not a document. Length is the point; rewriting is the defect. |
+      | directory `README.md` | ≤ 80 lines | Orientation, not a manual. Whoever needs more reads the code. |
+
+      Blocker: none for the limit; the check needs the first test to exist.
 
 ### Before a release
 
-```
-
-
-```
+- [ ] **Every gate above holds in the released tree**, not only in the working
+      copy — verified on a fresh clone, with the check demonstrated failing on a
+      planted case.
 
 ## Phases
 
-```
+### Phase 1 — gateway and installer
 
+- [ ] **The gateway as a single binary-style entry point**: serve, sign in,
+      knock, acknowledge, and a status command that tells the truth about what it
+      is doing.
+- [ ] **Installer with a working counterpart**: install, uninstall, and a
+      self-update that keeps the previous version until the new one answers a
+      health check.
+- [ ] **First end-to-end run on one host**: one agent, one message, one turn,
+      and a gateway with no copy left afterwards.
 
-```
+### Phase 2 — the lifecycle skills
+
+Order is the path a stranger walks, not the order of our folders.
+
+- [ ] `session-start` — read what arrived, register the doorbell, hand the
+      watchdog its work.
+- [ ] `handover` — write the state of a session as a file, send it as a message.
+- [ ] `session-switch` — a new session when the current one is spent.
