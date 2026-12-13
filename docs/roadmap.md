@@ -73,15 +73,15 @@ arrived, and continues the work without a human pasting anything.
 **Done when:** the contract is written, and one further environment passes the
 same contract tests.
 
-## Phase 5 — Board and chat
+## Phase 5 — Not in this scaffold
 
-Both belong in the gateway, not in a skill: a skill is a per-device copy, so a
-board inside a skill would be one board per device.
+Two further components — a shared board and a conversation history — are being
+built inside the reference tree, as unfinished parts of an extension. They come
+here once they are merged and working there: their design, their rules and their
+code travel together, and none of them is translated ahead of time.
 
-- [ ] Board: 1000-character posts, expiry, atomic accept, no wake-up
-- [ ] Chat: one stored history, one row per message — not one copy per recipient
-- [ ] Read access as a server-side role
-- [ ] Decide the transport before building either (see `docs/research/`)
+Until then this repository stays what it is: the loop, end to end, and nothing
+that does not yet exist in running form.
 
 ## Before the first code commit — blocking
 

@@ -274,17 +274,6 @@ delivered. Delivery is the acknowledgement.
 The route comes from the last sign-in. Two routes is two truths; a configured
 route is a guess about the network.
 
-### A board is not mail
-
-An announcement is read where it is published, not delivered to each reader.
-Copying it to every participant turns one write into N deliveries and N wake-ups
-— noise at scale, and a privacy problem the moment the audience is not uniform.
-
-### A conversation persists, a delivery does not
-
-A chat is one stored history, not one copy per recipient. Delivery is an event;
-a conversation is a record. Confusing the two produces duplicates that diverge.
-
 ### What a process creates, it removes
 
 Files and processes. A service with no owner is a leak that looks like a feature.

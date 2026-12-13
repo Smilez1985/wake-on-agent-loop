@@ -6,13 +6,31 @@ semantic versioning, with a pre-release suffix while the project is in alpha.
 
 ## [Unreleased]
 
+### Changed
+
+- **Scope of the scaffold fixed: the loop, and nothing that does not yet run.**
+  Two further components are being built inside the reference tree as an
+  unfinished extension. They are not copied here, and nothing of them is
+  translated ahead of time — design, rules and code travel together, and only
+  once they are merged and working there. The roadmap phase that promised them
+  now says exactly that, and the two rules that only made sense with them are
+  gone from `docs/design.md`.
+
+- **The secret scan is mandatory, not advisory.** Every push runs
+  `repo-hygiene` including its history check; a missing scanning tool stops the
+  push instead of skipping the check. This repository gets the same gate as the
+  reference tree once the first commit of code lands — a docs-only commit is
+  covered by the same rule, because a repository is public from its first
+  commit onwards.
+
 ### Added
 
 - **Repository scaffold.** `README.md` (what this is, the three-part shape,
   what it is not), `LICENSE` (MIT), `docs/design.md` (mechanism, network and
   return path, access, installation, distribution, and the rules that shape the
-  code), `docs/roadmap.md` (six phases plus the two blocking gates), and this
+  code), `docs/roadmap.md` (phases plus the two blocking gates), and this
   changelog.
+
 
   Written in English from the start: the target audience is public, and a
   translation layer between design and code only produces two truths.
