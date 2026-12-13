@@ -12,6 +12,9 @@ know what is different — not for whoever wants to know how hard it was.
   message is delivered when a turn exists (and the duplicates that buys), routes
   from sign-in, session selection, a failure table, trust boundaries, thirteen
   prohibitions, and six things deliberately left open.
+- The skills are described as what they are: the session lifecycle — start,
+  handover, switch, and keeping the doorbell alive — not a footnote to delivery.
+  A reader who is not one of us needs exactly that part.
 - `docs/design.md` opens with the platform contract: the fixed data directories
   of the host app are contract, not configuration — they are where secrets are
   stored so that they never travel through a conversation.

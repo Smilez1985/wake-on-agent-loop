@@ -26,7 +26,7 @@ exchange messages" into a much smaller one:
 |---|---|---|
 | **Gateway** | Holds a message and a route. Keeps the message until the recipient confirms a turn exists. | What the message means |
 | **Doorbell** | Sits inside the agent's environment. Picks the session, creates the prompt, then confirms. | Where the message came from |
-| **Skills** | Text the agent reads: what to do with a delivered message. | Anything about transport |
+| **Skills** | Text the agent reads: it runs the session's life — start, handover, switch — and decides what a delivered message means. | Anything about transport |
 
 ```
 something happens ──▶ gateway ──▶ doorbell ──▶ turn
@@ -50,6 +50,12 @@ tools/        checks that can be shown to fail
 docs/         design, roadmap, changelog
 tests/        tests, plus counter-tests that break the code on purpose
 ```
+
+The skills are not decoration: they are the part that makes this usable by
+somebody who is not us. A session has to be started (read what arrived, register
+the doorbell), handed over when it fills up, and picked up again in a new one —
+and the doorbell has to be kept alive between turns. That lifecycle is text, and
+it ships here.
 
 Directories arrive with content, not before it. Each one will carry a short
 README saying what it does and what it refuses to do.
